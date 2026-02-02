@@ -1,7 +1,70 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Reorder, useDragControls, useMotionValue, useTransform, motion } from "framer-motion";
+
+function useWindowAutoScroll() {
+  const scrollSpeed = useRef(0);
+  const animationFrame = useRef<number | null>(null);
+
+  const stopScroll = () => {
+    if (animationFrame.current !== null) {
+      cancelAnimationFrame(animationFrame.current);
+      animationFrame.current = null;
+    }
+    scrollSpeed.current = 0;
+  };
+
+  const startScroll = () => {
+    if (animationFrame.current === null) {
+      const loop = () => {
+        if (scrollSpeed.current !== 0) {
+          window.scrollBy(0, scrollSpeed.current);
+          animationFrame.current = requestAnimationFrame(loop);
+        } else {
+          animationFrame.current = null;
+        }
+      };
+      animationFrame.current = requestAnimationFrame(loop);
+    }
+  };
+
+  const onDrag = (e: MouseEvent | TouchEvent | PointerEvent) => {
+    let clientY = 0;
+    if ("clientY" in e) {
+      clientY = e.clientY;
+    } else if ("touches" in e && e.touches.length > 0) {
+      clientY = e.touches[0].clientY;
+    } else {
+      return;
+    }
+
+    const viewportHeight = window.innerHeight;
+    const threshold = 150; // Distance from edge to start scrolling
+    const maxSpeed = 15;
+
+    if (clientY < threshold) {
+      // Top edge
+      const intensity = (threshold - clientY) / threshold;
+      scrollSpeed.current = -maxSpeed * intensity;
+      startScroll();
+    } else if (clientY > viewportHeight - threshold) {
+      // Bottom edge
+      const intensity = (clientY - (viewportHeight - threshold)) / threshold;
+      scrollSpeed.current = maxSpeed * intensity;
+      startScroll();
+    } else {
+      scrollSpeed.current = 0;
+    }
+  };
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => stopScroll();
+  }, []);
+
+  return { onDrag, onDragEnd: stopScroll };
+}
 
 interface ItemProps {
   item: string;
@@ -12,16 +75,19 @@ function Item({ item, index }: ItemProps) {
   const controls = useDragControls();
   const y = useMotionValue(0);
   const ghostY = useTransform(y, (v) => -v);
+  const { onDrag, onDragEnd } = useWindowAutoScroll();
 
   return (
     <Reorder.Item
       value={item}
       style={{ y, touchAction: "none" }}
-      className="relative mb-2 select-none"
+      className="relative mb-2 select-none" // confirmed relative for auto z-index
       dragListener={false}
       dragControls={controls}
       dragMomentum={false}
-      whileDrag={{ zIndex: 100 }}
+      // removed whileDrag={{ zIndex: 100 }} to rely on native auto z-index for non-static items
+      onDrag={onDrag}
+      onDragEnd={onDragEnd}
     >
       {/* Ghost: Counter-transforms to stay in place */}
       <motion.div 
@@ -68,14 +134,13 @@ export default function Home() {
     <div className="flex justify-center min-h-screen bg-gray-100 p-8">
       <div className="w-full max-w-md">
         <h1 className="text-2xl font-bold mb-4 text-black">Reorder List</h1>
-        {/* Container with overflow-y-auto is needed for auto-scroll */}
-        <div className="overflow-y-auto h-[80vh] border-2 border-black bg-white">
+        {/* Window scroll enabled by removing fixed height/overflow */}
+        <div className="w-full border-2 border-black bg-white">
           <Reorder.Group
             axis="y"
             values={items}
             onReorder={setItems}
             className="p-4 relative" 
-            layoutScroll 
           >
             {items.map((item, index) => (
               <Item key={item} item={item} index={index} />
