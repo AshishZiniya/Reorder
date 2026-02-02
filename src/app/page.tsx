@@ -1,65 +1,88 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import { Reorder, useDragControls, useMotionValue, useTransform, motion } from "framer-motion";
+
+interface ItemProps {
+  item: string;
+  index: number;
+}
+
+function Item({ item, index }: ItemProps) {
+  const controls = useDragControls();
+  const y = useMotionValue(0);
+  const ghostY = useTransform(y, (v) => -v);
+
+  return (
+    <Reorder.Item
+      value={item}
+      style={{ y, touchAction: "none" }}
+      className="relative mb-2 select-none"
+      dragListener={false}
+      dragControls={controls}
+      dragMomentum={false}
+      whileDrag={{ zIndex: 100 }}
+    >
+      {/* Ghost: Counter-transforms to stay in place */}
+      <motion.div 
+         style={{ y: ghostY }} 
+         className="absolute inset-0 border-2 border-dashed border-gray-400 bg-gray-100 opacity-80 z-0"
+      >
+          {/* Optional: You can put a faded copy of content here if desired, 
+              but usually a placeholder box is enough. 
+              If user wants exact image, we can duplicate the content below. */}
+          <div className="flex items-center justify-between p-4">
+             <div className="flex items-center gap-4">
+               <span className="font-bold text-gray-400 w-8">#{index + 1}</span>
+               <span className="text-black">{item}</span>
+             </div>
+          </div>
+      </motion.div>
+
+      {/* Real Item: Moves with parent (mouse) */}
+      <div className="relative flex items-center justify-between border-2 border-black p-4 bg-white z-10 transition-shadow">
+        <div className="flex items-center gap-4">
+          {/* Dynamic Index: Shows current position in list (1-based) */}
+          <span className="font-bold text-gray-400 w-8">#{index + 1}</span>
+          <span className="text-black">{item}</span>
+        </div>
+        <div
+          className="size-6 bg-black cursor-grab touch-none flex items-center justify-center hover:scale-110 transition-transform active:cursor-grabbing"
+          onPointerDown={(e) => controls.start(e)}
+          title="Drag handle"
+        >
+          {/* Optional: Visual indicator inside handle if desired, currently solid black as requested */}
+        </div>
+      </div>
+    </Reorder.Item>
+  );
+}
 
 export default function Home() {
+  // Creating unique items for proper reordering
+  const [items, setItems] = useState<string[]>(
+    Array.from({ length: 100 }, (_, i) => `Item ${i + 1}`)
+  );
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <div className="flex justify-center min-h-screen bg-gray-100 p-8">
+      <div className="w-full max-w-md">
+        <h1 className="text-2xl font-bold mb-4 text-black">Reorder List</h1>
+        {/* Container with overflow-y-auto is needed for auto-scroll */}
+        <div className="overflow-y-auto h-[80vh] border-2 border-black bg-white">
+          <Reorder.Group
+            axis="y"
+            values={items}
+            onReorder={setItems}
+            className="p-4 relative" 
+            layoutScroll 
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            {items.map((item, index) => (
+              <Item key={item} item={item} index={index} />
+            ))}
+          </Reorder.Group>
         </div>
-      </main>
+      </div>
     </div>
   );
 }
